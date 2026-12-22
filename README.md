@@ -8,7 +8,7 @@ It runs only on your computer. No account, no cloud, no tracking.
 
 ## Try it in 30 seconds, with fake data
 
-You need Python 3.9+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+You only need [uv](https://docs.astral.sh/uv/getting-started/installation/). It brings its own Python.
 
 ```bash
 uvx --from git+https://github.com/AbdulFaiz123/keymap keymap demo
