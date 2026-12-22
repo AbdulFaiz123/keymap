@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+.DS_Store
+# never commit your own Key Map data
+vault.json
+notes.json
+KEYMAP.md
+data/
+.env

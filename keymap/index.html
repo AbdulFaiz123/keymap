@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Key Map</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="locked">
+<header>
+  <h1>🔑 Key Map</h1>
+  <span class="meta" id="meta"></span>
+  <span class="sp"></span>
+  <button class="more" data-do="openAdd">+ Add key</button>
+  <button class="more" data-do="settings">Settings</button>
+  <button id="lockBtn" data-do="lockNow">🔒 Lock</button>
+  <button class="pri" id="scanBtn" data-do="scan">Scan now</button>
+</header>
+<nav id="tabs"></nav>
+<section id="scan" aria-label="Scan"></section>
+<main id="view"></main>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast" role="status"></div>
+<script src="/app.js"></script>
+</body>
+</html>
