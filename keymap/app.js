@@ -88,13 +88,18 @@ async function showLock(){
   document.body.classList.add("locked");
   $("#dlg").close(); $("#dlgForm").innerHTML = ""; $("#tabs").innerHTML = ""; $("#scan").innerHTML = ""; clearTimeout(scanTimer); $("#meta").textContent = "Locked"; $("#view").innerHTML = "";
   const {setup, recovery, demo, home} = await api("/api/state");
+  $("#demo").innerHTML = demo ? `<div class="demo"><span><b>This is a demo.</b> The projects and keys are made up.</span><button data-do="leaveDemo">Use my own projects</button></div>` : "";
   const T = demo ? {title:"Try the demo", button:"Open the demo",
-      text:`These are made-up projects with made-up keys. The demo password is <code>${esc(demo)}</code>, already filled in for you.`}
+      text:`The demo password is <code>${esc(demo)}</code>, already filled in for you.`}
     : setup ? {title:"Welcome back", button:"Unlock",
       text:"Type the master password you made up when you first opened Key Map on this computer."}
     : {title:"First, make up a new password", button:"Create password and start",
       text:"You don't have one yet. Make one up now. You'll type it each time you open Key Map."};
-  $("#view").innerHTML = `<form class="card lock" id="lockForm"><h2>${T.title}</h2><p class="why">${T.text}</p>
+  const about = `<div class="about"><h2>Find every API key on your computer</h2>
+    <p>API keys are the passwords your projects use for services like OpenAI or Stripe. Key Map shows you:</p>
+    <ul><li><b>where</b> each key is, and which project uses it</li><li>if a key <b>leaked</b> into your git history</li><li>what each service <b>costs</b>, once you type in your bills</li></ul>
+    <p>It runs only on this computer. Nothing is uploaded.</p></div>`;
+  $("#view").innerHTML = `${demo || !setup ? about : ""}<form class="card lock" id="lockForm"><h2>${T.title}</h2><p class="why">${T.text}</p>
     <label for="pw">${setup ? "Master password" : "New master password (10 characters or more)"}</label><input id="pw" type="${demo ? "text" : "password"}" autocomplete="off" value="${esc(demo || "")}" required ${setup ? "" : 'minlength="10"'}>
     ${setup ? "" : `<label for="pw2">Type the same password again</label><input id="pw2" type="password" autocomplete="off" required>`}
     ${demo ? "" : `<label class="check"><input type="checkbox" id="see"><span>Show password</span></label>`}
@@ -157,7 +162,7 @@ function guide(rows){
     {title:"Save a key in your vault", done:rows.some(r => r.in_vault), text:"The vault keeps your keys locked, in one place. Try it with one key.", button:"Choose a key", act:"go", arg:"projects"},
     {title:"Make a recovery code", done:D.recovery, text:"It lets you back in if you forget your master password.", button:"Make a code", act:"setRecovery", arg:""},
   ];
-  if (D.demo) steps.push({title:"Try it with your own projects", text:`Stop the demo with Ctrl+C in the terminal, then run:<br><code class="cmd">uvx --from git+https://github.com/AbdulFaiz123/keymap keymap</code>`});
+  if (D.demo) steps.push({title:"Try it with your own projects", text:"This closes the demo and opens the real app in this tab.", button:"Use my own projects", act:"leaveDemo", arg:""});
   const now = steps.findIndex(x => !x.done);
   if (now < 0) return "";
   return `<div class="card"><h2>What to do next</h2><ol class="steps guide">${steps.map((x, i) => `<li class="${x.done ? "done" : i === now ? "on" : ""}"${i === now ? ' aria-current="step"' : ""}><span class="m">${x.done ? "✓" : i + 1}</span>
@@ -178,13 +183,14 @@ function overview(rows){
   const al = alerts();
   if (!D.last_scan) return `<div class="card"><h2>Nothing scanned yet</h2><p class="why">Projects folder: <code>${esc(D.config.workspace || "not set")}</code></p>
     <button class="pri" data-do="${D.config.workspace ? "scan" : "settings"}">${D.config.workspace ? "Scan now" : "Choose folder"}</button></div>`;
-  return `${guide(rows)}
+  return `<p class="lead">Every API key your projects use, where it is, and if it leaked.</p>${guide(rows)}
   <div class="tiles">
     <div class="tile"><div class="n">${rows.length}</div><div class="l">keys</div></div>
     <div class="tile"><div class="n">${projects.size}</div><div class="l">projects</div></div>
     <div class="tile"><div class="n">${esc(D.config.currency)}${monthly.toFixed(2)}</div><div class="l">per month</div></div>
   </div>
   <div class="card"><h2>Needs attention</h2>${al.join("") || `<div class="ok">✓ All clear</div>`}</div>
+  ${D.demo ? "" : `<details class="card"><summary>How do I open Key Map again?</summary><p class="why">Type this in your terminal. Stop it with Ctrl+C.</p><code class="cmd">${esc(D.command)}</code></details>`}
   <details class="card"><summary>Where is everything stored?</summary>${stored_where()}
     <p class="why">The app locks itself after ${Math.round(D.idle_seconds/60)} minutes without use.</p></details>`;
 }
@@ -392,9 +398,19 @@ async function scan(){
   try { await api("/api/scan", {}); showScan(await api("/api/scan")); $("#scan").scrollIntoView({block:"start"}); } catch(e){ toast(e.message); }
 }
 // The page allows no inline scripts, so every button names its action here.
+async function leaveDemo(){
+  try { await api("/api/leave_demo", {}); } catch(e) { toast(e.message); return; }
+  S = null; clearTimeout(scanTimer); document.body.classList.add("locked"); $("#demo").innerHTML = $("#tabs").innerHTML = $("#scan").innerHTML = "";
+  $("#dlg").close(); $("#view").innerHTML = `<p class="opening" role="status">Opening the real app…</p>`;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    try { if (!(await api("/api/state")).demo) return location.reload(); } catch(e) { /* it is still starting */ }
+  }
+  $("#view").innerHTML = `<p class="opening">This is taking too long. Look in the terminal: open the newest link there.</p>`;
+}
 const go = t => { tab = t; render(); };
 const closeDlg = () => { $("#dlg").close(); $("#dlgForm").innerHTML = ""; };
-const DO = {openAdd, settings, lockNow, scan, go, hideScan, showLock, setRecovery, changePw, closeDlg, fixLeak, copyKey, showKey, importKey, saveKey, editNotes, replaceKey, delKey};
+const DO = {leaveDemo, openAdd, settings, lockNow, scan, go, hideScan, showLock, setRecovery, changePw, closeDlg, fixLeak, copyKey, showKey, importKey, saveKey, editNotes, replaceKey, delKey};
 addEventListener("click", e => { const b = e.target.closest?.("[data-do]"); if (b) DO[b.dataset.do](b.dataset.arg); });
 addEventListener("input", e => { if (e.target.type === "search") { q = e.target.value; render(); const i = $("input[type=search]"); i.focus(); i.setSelectionRange(q.length, q.length); } });
 addEventListener("change", e => { if (e.target.dataset.cost !== undefined) setCost(e.target.dataset.cost, e.target.value); });

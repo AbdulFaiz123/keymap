@@ -23,6 +23,7 @@ STATIC = {"/app.js": "text/javascript; charset=utf-8", "/style.css": "text/css; 
 ACCOUNT_RE = re.compile(r"[^/\x00-\x1f]{1,100}/[A-Za-z_][A-Za-z0-9_]{0,120}")
 FORMATS = json.loads((APP / "formats.json").read_text(encoding="utf-8"))
 DEMO_PASSWORD = None  # set only by `keymap demo`, so the lock screen can show it
+switch_to_real = None  # the port to reopen on, once someone leaves the demo for their own projects
 lock = threading.Lock()
 scan_state = {"running": False, "error": None, "step": 0, "note": "", "skipped": {}, "result": None, "seconds": 0, "finished": None}
 
@@ -72,6 +73,12 @@ def read_env_value(rel_file, name):
     raise RuntimeError("That variable is no longer in the file")
 
 
+def open_command():
+    """What to type to open Key Map again. uvx runs it from a cache, so there is no `keymap` command afterwards."""
+    cached = any(p.startswith(("archive-v", "environments-v")) for p in Path(sys.prefix).parts)
+    return "uvx --from git+https://github.com/AbdulFaiz123/keymap keymap" if cached else "keymap"
+
+
 def inventory():
     data = lambda n, d: paths.read(paths.DATA / n, d)
     notes, saved, cfg = paths.read(paths.NOTES, {}), VAULT.names(), paths.config()
@@ -88,7 +95,7 @@ def inventory():
         "last_scan": data("last_scan.json", {}).get("at"), "scan": scan_status(),
         "idle_seconds": IDLE_SECONDS, "formats": FORMATS, "recovery": VAULT.has_recovery(),
         "config": {k: cfg[k] for k in ("workspace", "github", "vercel", "currency")},
-        "tools": {t: bool(shutil.which(t)) for t in ("git", "gh", "vercel")}, "home": paths.short(paths.HOME), "demo": bool(DEMO_PASSWORD),
+        "tools": {t: bool(shutil.which(t)) for t in ("git", "gh", "vercel")}, "home": paths.short(paths.HOME), "demo": bool(DEMO_PASSWORD), "command": open_command(),
         "suggest": paths.suggest_workspace(),
     }
 
@@ -223,6 +230,16 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"session": VAULT.unlock(str(body.get("password", "")))})
         if path == "/api/recover":
             return self._send(200, {"session": VAULT.recover(str(body.get("code", "")), str(body.get("new", "")))})
+        if path == "/api/leave_demo":
+            global switch_to_real
+            if not DEMO_PASSWORD:
+                raise RuntimeError("This is not the demo")
+            if scan_state["running"]:
+                raise RuntimeError("Wait for the scan to finish, then try again")
+            switch_to_real = self.server.server_address[1]
+            self._send(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         # Everything below works only while unlocked.
         VAULT.require(self.headers.get("X-KeyMap-Session"))
         if path == "/api/ping":
@@ -324,3 +341,5 @@ def serve(port=7777, open_browser=True):
         srv.serve_forever()
     except KeyboardInterrupt:
         print()
+    finally:
+        srv.server_close()

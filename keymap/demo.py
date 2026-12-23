@@ -1,6 +1,6 @@
 """`keymap demo`: made-up projects with made-up keys in a temporary folder, deleted when you stop it.
 The keys are random text made on the spot. They open nothing."""
-import contextlib, io, os, random, shutil, string, subprocess, tempfile
+import contextlib, io, os, random, shutil, string, subprocess, sys, tempfile
 from pathlib import Path
 
 PASSWORD = "demo-password"
@@ -53,6 +53,7 @@ def make(base):
 
 
 def run(port, open_browser):
+    env = dict(os.environ)  # as it was before the demo pointed KEYMAP_HOME at its own folder
     base = Path(tempfile.mkdtemp(prefix="keymap-demo-"))
     try:
         make(base)
@@ -68,3 +69,19 @@ def run(port, open_browser):
         serve(port, open_browser)
     finally:
         shutil.rmtree(base, ignore_errors=True)
+    if server.switch_to_real:
+        open_real(server.switch_to_real, {**env, "KEYMAP_TOKEN": server.TOKEN}, server.open_command())
+
+
+def open_real(port, env, command):
+    """Starts the real app on the same address, so the open browser tab can carry on. -P: never import from the current folder."""
+    print(f"\nThe demo is closed and its files are deleted. Next time, open Key Map with:\n{command}\n", flush=True)
+    app = subprocess.Popen([sys.executable, "-P", "-m", "keymap", "--no-browser", "--port", str(port)], env=env)
+    try:
+        app.wait()
+    except KeyboardInterrupt:  # Ctrl+C reaches both; a plain kill reaches only this one
+        try:
+            app.wait(3)
+        except subprocess.TimeoutExpired:
+            app.terminate()
+            app.wait()

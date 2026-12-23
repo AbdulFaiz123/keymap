@@ -147,6 +147,10 @@ class App(unittest.TestCase):
         finally:
             server.DEMO_PASSWORD = None
 
+    def test_only_the_demo_can_be_left(self):
+        self.assertEqual(self.call("/api/leave_demo", {})[0], 400)
+        self.assertIsNone(server.switch_to_real)
+
     def test_strangers_are_refused(self):
         self.assertEqual(self.call("/")[0], 401)
         self.assertEqual(self.call("/api/state", X_KeyMap_Token="no")[0], 401)

@@ -14,7 +14,9 @@ You only need [uv](https://docs.astral.sh/uv/getting-started/installation/). It 
 uvx --from git+https://github.com/AbdulFaiz123/keymap keymap demo
 ```
 
-It opens made-up projects with made-up keys. The demo password is already filled in: click **Open the demo**. Then follow **What to do next**. Nothing of yours is read, and everything is deleted when you press Ctrl+C.
+It opens made-up projects with made-up keys. The demo password is already filled in: click **Open the demo**. Nothing of yours is read.
+
+Ready for the real thing? Click **Use my own projects** at the top. The demo is deleted and the real app opens in the same tab.
 
 ## Why I built it
 
@@ -43,6 +45,8 @@ I'm not alone. GitGuardian counted [about 29 million new secrets on public GitHu
 ![The Keys page: each project's keys and where they were found](docs/keys.png)
 
 ## Install
+
+Install it to open Key Map any time by typing `keymap`:
 
 ```bash
 uv tool install git+https://github.com/AbdulFaiz123/keymap
