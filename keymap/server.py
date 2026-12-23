@@ -22,6 +22,7 @@ TOKEN = os.environ.get("KEYMAP_TOKEN") or secrets.token_urlsafe(24)
 STATIC = {"/app.js": "text/javascript; charset=utf-8", "/style.css": "text/css; charset=utf-8"}
 ACCOUNT_RE = re.compile(r"[^/\x00-\x1f]{1,100}/[A-Za-z_][A-Za-z0-9_]{0,120}")
 FORMATS = json.loads((APP / "formats.json").read_text(encoding="utf-8"))
+DEMO_PASSWORD = None  # set only by `keymap demo`, so the lock screen can show it
 lock = threading.Lock()
 scan_state = {"running": False, "error": None, "step": 0, "note": "", "skipped": {}, "result": None, "seconds": 0, "finished": None}
 
@@ -181,7 +182,8 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("X-KeyMap-Token") != TOKEN:
             return self._send(401, {"error": "token"})
         if u.path == "/api/state":
-            return self._send(200, {"setup": VAULT.exists(), "recovery": VAULT.has_recovery()})
+            return self._send(200, {"setup": VAULT.exists(), "recovery": VAULT.has_recovery(),
+                                    "demo": DEMO_PASSWORD, "home": paths.short(paths.HOME)})
         if u.path in ("/api/inventory", "/api/scan"):
             try:
                 with lock:

@@ -11,6 +11,7 @@ VALUES = demo.make(Path(TMP.name))  # sets KEYMAP_HOME before the modules below 
 from keymap import paths, report, scan, server, vault  # noqa: E402
 
 PW = "correct horse battery"
+assert Path(TMP.name) in paths.HOME.parents, "tests must never touch the real ~/.keymap"
 
 
 class Parsing(unittest.TestCase):
@@ -137,6 +138,14 @@ class App(unittest.TestCase):
         gone = next(h["id"] for h in self.inv["leaks"] if h["type"] == "env file committed")
         self.call("/api/leak_done", {"id": gone, "reason": "Turned off"})
         self.assertNotIn(gone, [h["id"] for h in self.call("/api/inventory")[1]["leaks"]])
+
+    def test_lock_screen_shows_a_password_only_in_the_demo(self):
+        self.assertIsNone(self.call("/api/state")[1]["demo"])
+        server.DEMO_PASSWORD = demo.PASSWORD
+        try:
+            self.assertEqual(self.call("/api/state")[1]["demo"], demo.PASSWORD)
+        finally:
+            server.DEMO_PASSWORD = None
 
     def test_strangers_are_refused(self):
         self.assertEqual(self.call("/")[0], 401)

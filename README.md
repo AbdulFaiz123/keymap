@@ -14,7 +14,7 @@ You only need [uv](https://docs.astral.sh/uv/getting-started/installation/). It 
 uvx --from git+https://github.com/AbdulFaiz123/keymap keymap demo
 ```
 
-It opens made-up projects with made-up keys. Nothing of yours is read, and everything is deleted when you press Ctrl+C.
+It opens made-up projects with made-up keys. The demo password is already filled in: click **Open the demo**. Nothing of yours is read, and everything is deleted when you press Ctrl+C.
 
 ## Why I built it
 
@@ -51,7 +51,10 @@ keymap
 
 `pipx install git+https://github.com/AbdulFaiz123/keymap` works too.
 
-The app opens in your browser. Choose a master password, then the folder that holds your projects.
+The app opens in your browser and asks for two things:
+
+1. **A new master password.** You make it up right there. It locks the keys you save in Key Map, and it's only for Key Map: not your computer or GitHub password. Nobody can reset it, so make a recovery code too.
+2. **The folder that holds your projects.** Then the first scan starts.
 
 Optional, for more coverage: sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`) and the [Vercel CLI](https://vercel.com/docs/cli) (`vercel login`). Without them, those steps are skipped.
 

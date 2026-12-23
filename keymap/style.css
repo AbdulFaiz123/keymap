@@ -141,3 +141,12 @@ dialog{max-height:92vh;overflow:auto}
 .check small{display:block}
 dialog button[data-do]+button[data-do]{margin-top:6px}
 .row button{margin-top:0!important}
+.locked main{max-width:none}
+.lock h2{font-size:18px}
+.lock .check{margin:0 0 14px}
+.lock .check input{width:auto;margin-bottom:0}
+.lock details{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:13px;color:var(--mute)}
+.lock summary{cursor:pointer;color:var(--ink);font-weight:600}
+.lock details p{margin:8px 0}
+.lock ul{margin:0;padding-left:18px}
+.lock li{margin:4px 0}

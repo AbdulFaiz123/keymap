@@ -88,16 +88,27 @@ async function showLock(){
   S = null; D = null; q = ""; clearTimeout(idle);
   document.body.classList.add("locked");
   $("#dlg").close(); $("#dlgForm").innerHTML = ""; $("#tabs").innerHTML = ""; $("#scan").innerHTML = ""; clearTimeout(scanTimer); $("#meta").textContent = "Locked"; $("#view").innerHTML = "";
-  const {setup, recovery} = await api("/api/state");
-  $("#view").innerHTML = `<form class="card lock" id="lockForm"><h2>${setup ? "Unlock Key Map" : "Create your master password"}</h2>
-    <p class="why">${setup ? "Enter your master password." :
-      "Only this password opens your keys. Pick one you don't use anywhere else. Nobody can reset it for you, so make a recovery code after this."}</p>
-    <label for="pw">Master password</label><input id="pw" type="password" autocomplete="off" required ${setup ? "" : 'minlength="10"'}>
-    ${setup ? "" : `<label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="off" required>`}
-    <button class="pri">${setup ? "Unlock" : "Create vault"}</button>${setup ? `<button type="button" class="link" id="forgot">Forgot password?</button>` : ""}<p class="err" id="lockErr" role="alert"></p></form>`;
+  const {setup, recovery, demo, home} = await api("/api/state");
+  const T = demo ? {title:"Try the demo", button:"Open the demo",
+      text:`These are made-up projects with made-up keys. The demo password is <code>${esc(demo)}</code>, already filled in for you.`}
+    : setup ? {title:"Welcome back", button:"Unlock",
+      text:"Type the master password you made up when you first opened Key Map on this computer."}
+    : {title:"First, make up a new password", button:"Create password and start",
+      text:"You don't have one yet. Make one up now. You'll type it each time you open Key Map."};
+  $("#view").innerHTML = `<form class="card lock" id="lockForm"><h2>${T.title}</h2><p class="why">${T.text}</p>
+    <label for="pw">${setup ? "Master password" : "New master password (10 characters or more)"}</label><input id="pw" type="${demo ? "text" : "password"}" autocomplete="off" value="${esc(demo || "")}" required ${setup ? "" : 'minlength="10"'}>
+    ${setup ? "" : `<label for="pw2">Type the same password again</label><input id="pw2" type="password" autocomplete="off" required>`}
+    ${demo ? "" : `<label class="check"><input type="checkbox" id="see"><span>Show password</span></label>`}
+    <button class="pri">${T.button}</button>${setup && !demo ? `<button type="button" class="link" id="forgot">Forgot password?</button>` : ""}<p class="err" id="lockErr" role="alert"></p>
+    <details ${setup ? "" : "open"}><summary>What is a master password?</summary>
+      <p>One password that locks all the keys you save in Key Map, like the key to a safe.</p>
+      <ul><li>It is <b>only for Key Map</b>. It is not your computer, GitHub or Google password.</li>
+      <li>It stays on this computer. There is no account and nothing to sign up for.</li>
+      <li>Nobody can look it up or reset it for you. ${setup ? "" : "Write it down, and make a recovery code on the next page."}</li></ul></details></form>`;
   $("#pw").focus();
-  if (setup) $("#forgot").onclick = () => recovery ? showRecover()
-    : ($("#lockErr").textContent = "No recovery code was made for this vault, so only the password opens it.");
+  if (!demo) $("#see").onchange = e => { for (const p of [$("#pw"), $("#pw2")]) if (p) p.type = e.target.checked ? "text" : "password"; };
+  if (setup && !demo) $("#forgot").onclick = () => recovery ? showRecover()
+    : ($("#lockErr").innerHTML = `You didn't make a recovery code, so only the password opens the saved keys. To start over with a new password, close Key Map, rename <code>${esc(home)}/vault.json</code>, and open Key Map again. Your projects and <code>.env</code> files are not affected.`);
   $("#lockForm").onsubmit = async e => {
     e.preventDefault();
     const err = $("#lockErr"), b = e.target.querySelector("button"); err.textContent = "";

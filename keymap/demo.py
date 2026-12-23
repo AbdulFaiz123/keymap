@@ -57,7 +57,9 @@ def run(port, open_browser):
     try:
         make(base)
         from .scan import scan_all
+        from . import server
         from .server import VAULT, serve
+        server.DEMO_PASSWORD = PASSWORD
         with contextlib.redirect_stdout(io.StringIO()):
             scan_all()
         VAULT.setup(PASSWORD)
