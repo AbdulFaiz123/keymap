@@ -8,6 +8,7 @@
 """
 import json, os, re, secrets, shutil, signal, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import metadata
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -84,7 +85,13 @@ def local_value(account):
 def open_command():
     """What to type to open Key Map again. uvx runs it from a cache, so there is no `keymap` command afterwards."""
     cached = any(p.startswith(("archive-v", "environments-v")) for p in Path(sys.prefix).parts)
-    return "uvx --from git+https://github.com/AbdulFaiz123/keymap keymap" if cached else "keymap"
+    if not cached:
+        return "keymap"
+    try:
+        from_git = "vcs_info" in (metadata.distribution("keymap-local").read_text("direct_url.json") or "")
+    except metadata.PackageNotFoundError:
+        from_git = True
+    return "uvx --from git+https://github.com/AbdulFaiz123/keymap keymap" if from_git else "uvx keymap-local"
 
 
 def inventory():

@@ -4,7 +4,7 @@
 
 It runs only on your computer. No account, no cloud, no tracking.
 
-![Key Map overview: what to do next, how many keys you have, and what needs attention](docs/overview.png)
+![Key Map overview: what to do next, how many keys you have, and what needs attention](https://raw.githubusercontent.com/AbdulFaiz123/keymap/main/docs/overview.png)
 
 ## Try it in 30 seconds, with fake data
 
@@ -43,7 +43,7 @@ I'm not alone. GitGuardian counted [about 29 million new secrets on public GitHu
 | **Wrong keys** | Warns if you paste, say, an Anthropic key where a Twilio one belongs |
 | **A vault** | Optional. Save the values, encrypted with your own master password |
 
-![The Keys page: each project's keys and where they were found](docs/keys.png)
+![The Keys page: each project's keys and where they were found](https://raw.githubusercontent.com/AbdulFaiz123/keymap/main/docs/keys.png)
 
 ## Install
 
@@ -76,7 +76,7 @@ Optional, for more coverage: sign in to the [GitHub CLI](https://cli.github.com)
 
 You shouldn't trust a stranger's tool with your keys. So here is exactly what it does. The code is small, and you can read it.
 
-- **The scan reads key values, but never saves them.** It keeps names, places and a short fingerprint, which is how it knows two projects share a key. A [test](tests/test_keymap.py) checks that no value ends up in any file.
+- **The scan reads key values, but never saves them.** It keeps names, places and a short fingerprint, which is how it knows two projects share a key. A [test](https://github.com/AbdulFaiz123/keymap/blob/main/tests/test_keymap.py) checks that no value ends up in any file.
 - **Nothing is sent to me or anyone else.** There is no server and no analytics. Key Map only runs `git`, `gh` and `vercel`, with the sign-ins you already have.
 - **The app only listens on your own computer** (127.0.0.1), and needs a random token that changes every time you start it.
 - **The vault is encrypted** with AES-256-GCM. The key comes from your master password through scrypt. The password is not stored.
@@ -91,7 +91,7 @@ Everything Key Map writes is in `~/.keymap`, outside your projects, so you can't
 - **A lost password.** Without your master password or recovery code, the vault can't be opened. By anyone.
 - **Every possible leak.** It knows the formats of common keys. A random password in your code looks like any other text.
 
-It has not been audited by a security company. Found a problem? See [SECURITY.md](SECURITY.md).
+It has not been audited by a security company. Found a problem? See [SECURITY.md](https://github.com/AbdulFaiz123/keymap/blob/main/SECURITY.md).
 
 ## Do you need something else?
 
@@ -105,13 +105,13 @@ They work well together.
 
 ## Limits
 
-- Tested on macOS, Linux and Windows by the [automatic tests](.github/workflows/test.yml). I use it myself only on macOS.
+- Tested on macOS, Linux and Windows by the [automatic tests](https://github.com/AbdulFaiz123/keymap/blob/main/.github/workflows/test.yml). I use it myself only on macOS.
 - It doesn't see keys stored only at other hosts, such as Render, Netlify or AWS. Add those by hand.
 - Costs are the usual pricing type of each provider plus the numbers you type. It doesn't read your bills.
 - GitHub repos over 500 MB and forks are not checked for leaks.
 
 ## Help out
 
-The easiest first contribution: [`keymap/formats.json`](keymap/formats.json) describes what each provider's key looks like. Add one that's missing, with a link to the official docs. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The easiest first contribution: [`keymap/formats.json`](https://github.com/AbdulFaiz123/keymap/blob/main/keymap/formats.json) describes what each provider's key looks like. Add one that's missing, with a link to the official docs. See [CONTRIBUTING.md](https://github.com/AbdulFaiz123/keymap/blob/main/CONTRIBUTING.md).
 
-[MIT license](LICENSE)
+[MIT license](https://github.com/AbdulFaiz123/keymap/blob/main/LICENSE)
