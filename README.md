@@ -11,7 +11,7 @@ It runs only on your computer. No account, no cloud, no tracking.
 You only need [uv](https://docs.astral.sh/uv/getting-started/installation/). It brings its own Python.
 
 ```bash
-uvx --from git+https://github.com/AbdulFaiz123/keymap keymap demo
+uvx keymap-local demo
 ```
 
 It opens made-up projects with made-up keys. The demo password is already filled in: click **Open the demo**. Nothing of yours is read.
@@ -50,11 +50,11 @@ I'm not alone. GitGuardian counted [about 29 million new secrets on public GitHu
 Install it to open Key Map any time by typing `keymap`:
 
 ```bash
-uv tool install git+https://github.com/AbdulFaiz123/keymap
+uv tool install keymap-local
 keymap
 ```
 
-`pipx install git+https://github.com/AbdulFaiz123/keymap` works too.
+`pipx install keymap-local` works too.
 
 The app opens in your browser and asks for two things:
 
