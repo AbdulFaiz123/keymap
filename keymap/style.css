@@ -172,3 +172,4 @@ dialog details{margin-top:8px;font-size:13px}
 .about + .lock{margin-top:0}
 .lead{margin:0 0 14px;font-size:15px}
 .opening{text-align:center;margin:18vh 0}
+p a{color:var(--acc)}

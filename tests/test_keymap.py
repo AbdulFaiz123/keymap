@@ -147,6 +147,19 @@ class App(unittest.TestCase):
         finally:
             server.DEMO_PASSWORD = None
 
+    def test_copy_works_for_a_key_that_is_only_in_a_env_file(self):
+        copied, real = [], server.copy_to_clipboard
+        server.copy_to_clipboard = copied.append
+        try:
+            status, reply = self.call("/api/vault/copy", {"account": "phone-agent/TWILIO_AUTH_TOKEN"})
+            self.assertEqual(self.call("/api/vault/copy", {"account": "nope/NOTHING"})[0], 400)
+        finally:
+            server.copy_to_clipboard = real
+        self.assertEqual(status, 200)
+        self.assertEqual(len(copied), 1)
+        self.assertIn(copied[0], VALUES)
+        self.assertNotIn(copied[0], json.dumps(reply))
+
     def test_only_the_demo_can_be_left(self):
         self.assertEqual(self.call("/api/leave_demo", {})[0], 400)
         self.assertIsNone(server.switch_to_real)

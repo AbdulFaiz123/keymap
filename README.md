@@ -35,6 +35,7 @@ I'm not alone. GitGuardian counted [about 29 million new secrets on public GitHu
 | | |
 |---|---|
 | **Every key, by project** | Found in `.env` files, shell profiles, GitHub Actions secrets and Vercel |
+| **Copy any key** | Need a key in another project? Find it and click **Copy**, instead of hunting through old `.env` files |
 | **Leaks** | Keys and `.env` files in your git history, public repos first, with a link to turn the key off |
 | **Shared keys** | The same key used in two projects, so you know what breaks if you turn it off |
 | **Costs** | What each provider charges for, plus your own monthly numbers |

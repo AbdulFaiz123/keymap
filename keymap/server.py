@@ -73,6 +73,14 @@ def read_env_value(rel_file, name):
     raise RuntimeError("That variable is no longer in the file")
 
 
+def local_value(account):
+    """The value of a scanned key, straight from its .env file."""
+    row = next((r for r in paths.read(paths.DATA / "inventory.json", []) if f"{r['project']}/{r['name']}" == account), None)
+    if not row or not row.get("local_file"):
+        raise RuntimeError("No local .env file for this key")
+    return read_env_value(row["local_file"], row["name"])
+
+
 def open_command():
     """What to type to open Key Map again. uvx runs it from a cache, so there is no `keymap` command afterwards."""
     cached = any(p.startswith(("archive-v", "environments-v")) for p in Path(sys.prefix).parts)
@@ -301,17 +309,15 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/vault/import":
             # Copies the value from the scanned .env file straight into the vault. The value never reaches the browser.
             acct = self._account(body)
-            row = next((r for r in paths.read(paths.DATA / "inventory.json", []) if f"{r['project']}/{r['name']}" == acct), None)
-            if not row or not row.get("local_file"):
-                raise RuntimeError("No local .env file for this key")
-            value = read_env_value(row["local_file"], row["name"])
-            warning = format_warning(row["name"], value)
+            value = local_value(acct)
+            warning = format_warning(acct.split("/")[1], value)
             if warning and not body.get("force"):
                 return self._send(200, {"warning": warning})
             VAULT.set(acct, value)
             return self._send(200, {"ok": True})
         if path == "/api/vault/copy":
-            copy_to_clipboard(VAULT.get(self._account(body)))
+            acct = self._account(body)
+            copy_to_clipboard(VAULT.get(acct) if acct in VAULT.names() else local_value(acct))
             return self._send(200, {"ok": True, "msg": "Copied. Clipboard clears in 30 s."})
         if path == "/api/vault/reveal":
             return self._send(200, {"value": VAULT.get(self._account(body))})

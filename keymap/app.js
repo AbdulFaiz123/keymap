@@ -1,5 +1,7 @@
 const TOKEN = new URLSearchParams(location.search).get("t");
-let S = null, D = null, tab = "overview", q = "";
+// Kept for this browser tab only, so a refresh doesn't lock you out. The server still locks when idle.
+let S = sessionStorage.getItem("session"), D = null, tab = sessionStorage.getItem("tab") || "overview", q = "";
+const setSession = s => { S = s; if (s) sessionStorage.setItem("session", s); else sessionStorage.removeItem("session"); };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const PAID = /pay per use|subscription|credits|plan|usd|eur|rent/i;
@@ -78,17 +80,18 @@ function showRecover(){
     if ($("#n1").value !== $("#n2").value) { err.textContent = "The two passwords don't match."; return; }
     b.disabled = true;
     try {
-      S = (await api("/api/recover", {code:$("#rc").value, new:$("#n1").value})).session;
+      setSession((await api("/api/recover", {code:$("#rc").value, new:$("#n1").value})).session);
       await enter(); toast("New master password set");
     } catch(x) { err.textContent = x.message; b.disabled = false; }
   };
 }
+const banner = demo => $("#demo").innerHTML = demo ? `<div class="demo"><span><b>This is a demo.</b> The projects and keys are made up.</span><button data-do="leaveDemo">Use my own projects</button></div>` : "";
 async function showLock(){
-  S = null; D = null; q = ""; clearTimeout(idle);
+  setSession(null); D = null; q = ""; clearTimeout(idle);
   document.body.classList.add("locked");
   $("#dlg").close(); $("#dlgForm").innerHTML = ""; $("#tabs").innerHTML = ""; $("#scan").innerHTML = ""; clearTimeout(scanTimer); $("#meta").textContent = "Locked"; $("#view").innerHTML = "";
   const {setup, recovery, demo, home} = await api("/api/state");
-  $("#demo").innerHTML = demo ? `<div class="demo"><span><b>This is a demo.</b> The projects and keys are made up.</span><button data-do="leaveDemo">Use my own projects</button></div>` : "";
+  banner(demo);
   const T = demo ? {title:"Try the demo", button:"Open the demo",
       text:`The demo password is <code>${esc(demo)}</code>, already filled in for you.`}
     : setup ? {title:"Welcome back", button:"Unlock",
@@ -97,7 +100,7 @@ async function showLock(){
       text:"You don't have one yet. Make one up now. You'll type it each time you open Key Map."};
   const about = `<div class="about"><h2>Find every API key on your computer</h2>
     <p>API keys are the passwords your projects use for services like OpenAI or Stripe. Key Map shows you:</p>
-    <ul><li><b>where</b> each key is, and which project uses it</li><li>if a key <b>leaked</b> into your git history</li><li>what each service <b>costs</b>, once you type in your bills</li></ul>
+    <ul><li><b>where</b> each key is, and which project uses it</li><li>a <b>Copy</b> button, so you never hunt through old .env files</li><li>if a key <b>leaked</b> into your git history</li><li>what each service <b>costs</b>, once you type in your bills</li></ul>
     <p>It runs only on this computer. Nothing is uploaded.</p></div>`;
   $("#view").innerHTML = `${demo || !setup ? about : ""}<form class="card lock" id="lockForm"><h2>${T.title}</h2><p class="why">${T.text}</p>
     <label for="pw">${setup ? "Master password" : "New master password (10 characters or more)"}</label><input id="pw" type="${demo ? "text" : "password"}" autocomplete="off" value="${esc(demo || "")}" required ${setup ? "" : 'minlength="10"'}>
@@ -119,13 +122,13 @@ async function showLock(){
     if (!setup && $("#pw").value !== $("#pw2").value) { err.textContent = "The two passwords don't match."; return; }
     b.disabled = true;
     try {
-      S = (await api(setup ? "/api/unlock" : "/api/setup", {password:$("#pw").value})).session;
+      setSession((await api(setup ? "/api/unlock" : "/api/setup", {password:$("#pw").value})).session);
       await enter();
     } catch(x) { err.textContent = x.message; b.disabled = false; const p = $("#pw"); if (p) { p.value = ""; p.focus(); } }
   };
 }
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600)}
-async function load(){ if (!S) return; const d = await api("/api/inventory"); if (!S) return; D = d; render(); showScan(D.scan); }
+async function load(){ if (!S) return; const d = await api("/api/inventory"); if (!S) return; D = d; banner(D.demo); render(); showScan(D.scan); }
 
 const stored = () => D.rows.filter(r => r.where.length);
 const today = new Date().toISOString().slice(0,10);
@@ -192,7 +195,8 @@ function overview(rows){
   <div class="card"><h2>Needs attention</h2>${al.join("") || `<div class="ok">✓ All clear</div>`}</div>
   ${D.demo ? "" : `<details class="card"><summary>How do I open Key Map again?</summary><p class="why">Type this in your terminal. Stop it with Ctrl+C.</p><code class="cmd">${esc(D.command)}</code></details>`}
   <details class="card"><summary>Where is everything stored?</summary>${stored_where()}
-    <p class="why">The app locks itself after ${Math.round(D.idle_seconds/60)} minutes without use.</p></details>`;
+    <p class="why">The app locks itself after ${Math.round(D.idle_seconds/60)} minutes without use.</p></details>
+  <p class="why">Is Key Map useful? <a href="https://github.com/AbdulFaiz123/keymap" target="_blank" rel="noopener noreferrer">Star it on GitHub</a>. It doesn't track you, so that's how we know.</p>`;
 }
 
 // ---- what a key looks like ----
@@ -240,7 +244,7 @@ function places(r){
 }
 function keyRow(r){
   const b = (act, text) => `<button data-do="${act}" data-arg="${esc(r.account)}">${text}</button>`;
-  const acts = r.in_vault ? b("copyKey", "Copy") + b("showKey", "Show") : b(r.local_file && r.local_has_value ? "importKey" : "saveKey", "Save to vault");
+  const acts = r.in_vault ? b("copyKey", "Copy") + b("showKey", "Show") : r.local_file && r.local_has_value ? b("copyKey", "Copy") + b("importKey", "Save to vault") : b("saveKey", "Save to vault");
   return `<tr>
     <td><code>${esc(r.name)}</code>${r.in_vault ? ' <span class="chip v">in vault</span>' : ""}${r.still_used===false?' <span class="chip over">not used</span>':""}</td>
     <td>${places(r)}</td>
@@ -250,9 +254,9 @@ function keyRow(r){
 function projects(rows){
   const f = rows.filter(r => !q || (r.project+" "+r.name+" "+r.provider+" "+r.why).toLowerCase().includes(q.toLowerCase()));
   const by = {}; for (const r of f) (by[r.project] ||= []).push(r);
-  return `<div class="tools"><input type="search" placeholder="Search" value="${esc(q)}" aria-label="Search"></div>` +
+  return `<p class="lead">Need a key again? Find it here and copy it.</p><div class="tools"><input type="search" placeholder="Search, for example OpenAI" value="${esc(q)}" aria-label="Search"></div>` +
     Object.entries(by).map(([p, rs]) => `<div class="proj">${esc(p)}</div><div class="card keys"><table>
-      <tr><th style="width:40%">Key</th><th>Found in</th><th style="width:230px"></th></tr>${rs.map(keyRow).join("")}</table></div>`).join("") ||
+      <tr><th style="width:40%">Key</th><th>Found in</th><th style="width:260px"></th></tr>${rs.map(keyRow).join("")}</table></div>`).join("") ||
     `<p class="muted">No match.</p>`;
 }
 
@@ -378,7 +382,7 @@ function changePw(){
     <label>Type it again</label><input name="again" type="password" autocomplete="off" required>`,
     async fd => {
       if (fd.get("new") !== fd.get("again")) throw new Error("The two passwords don't match");
-      S = (await api("/api/password", {password:fd.get("password"), new:fd.get("new")})).session; toast("Master password changed");
+      setSession((await api("/api/password", {password:fd.get("password"), new:fd.get("new")})).session); toast("Master password changed");
     });
 }
 function openAdd(){
@@ -400,7 +404,7 @@ async function scan(){
 // The page allows no inline scripts, so every button names its action here.
 async function leaveDemo(){
   try { await api("/api/leave_demo", {}); } catch(e) { toast(e.message); return; }
-  S = null; clearTimeout(scanTimer); document.body.classList.add("locked"); $("#demo").innerHTML = $("#tabs").innerHTML = $("#scan").innerHTML = "";
+  setSession(null); go("overview", false); clearTimeout(scanTimer); document.body.classList.add("locked"); $("#demo").innerHTML = $("#tabs").innerHTML = $("#scan").innerHTML = "";
   $("#dlg").close(); $("#view").innerHTML = `<p class="opening" role="status">Opening the real app…</p>`;
   for (let i = 0; i < 40; i++) {
     await new Promise(r => setTimeout(r, 500));
@@ -408,10 +412,10 @@ async function leaveDemo(){
   }
   $("#view").innerHTML = `<p class="opening">This is taking too long. Look in the terminal: open the newest link there.</p>`;
 }
-const go = t => { tab = t; render(); };
+const go = (t, draw = true) => { tab = t; sessionStorage.setItem("tab", t); if (draw) render(); };
 const closeDlg = () => { $("#dlg").close(); $("#dlgForm").innerHTML = ""; };
 const DO = {leaveDemo, openAdd, settings, lockNow, scan, go, hideScan, showLock, setRecovery, changePw, closeDlg, fixLeak, copyKey, showKey, importKey, saveKey, editNotes, replaceKey, delKey};
 addEventListener("click", e => { const b = e.target.closest?.("[data-do]"); if (b) DO[b.dataset.do](b.dataset.arg); });
 addEventListener("input", e => { if (e.target.type === "search") { q = e.target.value; render(); const i = $("input[type=search]"); i.focus(); i.setSelectionRange(q.length, q.length); } });
 addEventListener("change", e => { if (e.target.dataset.cost !== undefined) setCost(e.target.dataset.cost, e.target.value); });
-showLock().catch(e => $("#view").innerHTML = `<p>${esc(e.message)}</p>`);
+(S ? enter().catch(e => { if (S) throw e; }) : showLock()).catch(e => $("#view").innerHTML = `<p>${esc(e.message)}</p>`);
