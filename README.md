@@ -4,7 +4,7 @@
 
 It runs only on your computer. No account, no cloud, no tracking.
 
-![Key Map overview: a leaked key in a public repo, a key shared by two projects](docs/overview.png)
+![Key Map overview: what to do next, how many keys you have, and what needs attention](docs/overview.png)
 
 ## Try it in 30 seconds, with fake data
 
@@ -14,7 +14,7 @@ You only need [uv](https://docs.astral.sh/uv/getting-started/installation/). It 
 uvx --from git+https://github.com/AbdulFaiz123/keymap keymap demo
 ```
 
-It opens made-up projects with made-up keys. The demo password is already filled in: click **Open the demo**. Nothing of yours is read, and everything is deleted when you press Ctrl+C.
+It opens made-up projects with made-up keys. The demo password is already filled in: click **Open the demo**. Then follow **What to do next**. Nothing of yours is read, and everything is deleted when you press Ctrl+C.
 
 ## Why I built it
 
@@ -40,7 +40,7 @@ I'm not alone. GitGuardian counted [about 29 million new secrets on public GitHu
 | **Wrong keys** | Warns if you paste, say, an Anthropic key where a Twilio one belongs |
 | **A vault** | Optional. Save the values, encrypted with your own master password |
 
-![One project's keys, with what each key looks like and where it is stored](docs/projects.png)
+![The Keys page: each project's keys and where they were found](docs/keys.png)
 
 ## Install
 
@@ -55,6 +55,8 @@ The app opens in your browser and asks for two things:
 
 1. **A new master password.** You make it up right there. It locks the keys you save in Key Map, and it's only for Key Map: not your computer or GitHub password. Nobody can reset it, so make a recovery code too.
 2. **The folder that holds your projects.** Then the first scan starts.
+
+After that, **What to do next** on the Overview page takes you through it one step at a time.
 
 Optional, for more coverage: sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`) and the [Vercel CLI](https://vercel.com/docs/cli) (`vercel login`). Without them, those steps are skipped.
 

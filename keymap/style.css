@@ -150,3 +150,17 @@ dialog button[data-do]+button[data-do]{margin-top:6px}
 .lock details p{margin:8px 0}
 .lock ul{margin:0;padding-left:18px}
 .lock li{margin:4px 0}
+summary{cursor:pointer}
+details.card summary{font-weight:600}
+details.card .store{margin-top:10px}
+.finished{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.finished details{margin-top:4px;font-size:13px;color:var(--mute)}
+.guide li{padding:7px 0}
+.guide .on b{font-size:16px}
+.guide .on small{font-size:14px;margin:2px 0 10px}
+.guide .on .m{font-weight:700;color:var(--acc)}
+.cmd{display:block;background:var(--chip);border-radius:8px;padding:10px 12px;margin-top:8px;color:var(--ink);user-select:all}
+.leak{align-items:center}
+.todo{margin:12px 0;padding-left:20px;line-height:1.8}
+.todo a{color:var(--acc)}
+dialog details{margin-top:8px;font-size:13px}

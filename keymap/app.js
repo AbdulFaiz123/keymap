@@ -26,24 +26,23 @@ function showScan(s){
   if (s.running || s.error) {
     const step = Math.max(1, s.step), cur = s.steps[step - 1];
     box.innerHTML = `<div class="card"><h2 role="status">${s.running ? `Step ${step} of ${n}: ${esc(cur.title)}` : `The scan stopped at step ${step}: ${esc(cur.title)}`}</h2>
-      ${s.running ? `<div class="why"><span aria-hidden="true">${clock(s.seconds)}</span> so far. The first scan can take a few minutes. You can keep using the app.</div>` :
+      ${s.running ? `<div class="why"><span aria-hidden="true">${clock(s.seconds)}</span> so far. The first scan can take a few minutes.</div>` :
         `<div class="alert"><b>${esc(s.error)}</b></div><div class="why">Your saved keys and notes are fine. The map may be only partly updated until a scan finishes.</div>`}
       <div class="bar"><i style="width:${Math.round((step - 1) / n * 100)}%"></i></div>
       <ol class="steps">${s.steps.map((x, i) => { const k = i + 1 < step ? "done" : i + 1 === step ? (s.running ? "on" : "bad") : "";
         return `<li class="${k}"><span class="m">${s.skipped[i + 1] ? "–" : k === "done" ? "✓" : k === "on" ? '<i class="spin"></i>' : k === "bad" ? "✕" : "○"}</span>
-          <span><b>${esc(x.title)}</b><small>${esc(s.skipped[i + 1] || x.what)}${k === "on" && s.note ? ` Now: <code>${esc(s.note)}</code>` : ""}</small></span></li>`; }).join("")}</ol>
-      <div class="why" style="margin-top:8px">Values are only read on this computer to recognise them. The scan doesn't save them or send them anywhere.</div>
+          <span><b>${esc(x.title)}</b>${k === "on" || k === "bad" || s.skipped[i + 1] ? `<small>${esc(s.skipped[i + 1] || x.what)}${k === "on" && s.note ? ` Now: <code>${esc(s.note)}</code>` : ""}</small>` : ""}</span></li>`; }).join("")}</ol>
+      <div class="why" style="margin-top:8px">The scan never saves or sends the values of your keys.</div>
       ${s.running ? "" : `<div class="row" style="margin-top:12px"><button data-do="hideScan" data-arg="${s.finished}">Close</button></div>`}</div>`;
     if (s.running) scanTimer = setTimeout(() => api("/api/scan").then(showScan).catch(() => {}), 1000);
     else if (scanHidden === s.finished) box.innerHTML = "";
   } else if (s.result && scanHidden !== s.finished) {
     const r = s.result;
-    box.innerHTML = `<div class="card"><h2 role="status" class="ok">✓ Scan finished in ${clock(s.seconds)}</h2>
-      <div class="why">Found <b>${many(r.keys, "key")}</b> in ${many(r.projects, "project")}. Checked ${many(r.repos, "GitHub repo")} and ${many(r.vercel, "Vercel project")}.</div>
-      ${[...new Set(Object.values(s.skipped))].map(t => `<div class="why">${esc(t)}</div>`).join("")}
-      <div class="why">${r.new.length ? `New: ${list(r.new)}. ` : ""}${r.gone.length ? `No longer found: ${list(r.gone)}. ` : ""}${!r.new.length && !r.gone.length ? "No keys added or removed since last time. " : ""}${r.new_leaks ? `<b style="color:var(--warn)">${r.new_leaks} new leak${r.new_leaks > 1 ? "s" : ""}: see Needs action.</b>` : "No new leaks."}</div>
-      <h2 style="margin-top:16px">Where everything is stored</h2>${stored_where()}
-      <div style="margin-top:12px"><button class="pri" data-do="hideScan" data-arg="${s.finished}">Got it</button></div></div>`;
+    const changes = [r.new.length && many(r.new.length, "new key"), r.gone.length && many(r.gone.length, "key") + " gone", r.new_leaks && many(r.new_leaks, "new leak")].filter(Boolean);
+    const more = [r.new.length && `New: ${list(r.new)}`, r.gone.length && `No longer found: ${list(r.gone)}`, ...new Set(Object.values(s.skipped).map(esc))].filter(Boolean);
+    box.innerHTML = `<div class="card finished"><div><b role="status" class="ok">✓ Scan finished</b> · ${many(r.keys, "key")} in ${many(r.projects, "project")} · ${changes.join(", ") || "nothing changed"}
+      ${more.length ? `<details><summary>Details</summary>${more.map(t => `<div class="why">${t}</div>`).join("")}</details>` : ""}</div>
+      <button data-do="hideScan" data-arg="${s.finished}" aria-label="Close">✕</button></div>`;
   } else box.innerHTML = "";
   if (done) load().catch(() => {});
 }
@@ -129,54 +128,65 @@ const REVOKE = {"OpenAI key":"https://platform.openai.com/api-keys", "Anthropic 
   "GitHub token":"https://github.com/settings/tokens", "AWS access key":"https://console.aws.amazon.com/iam/home#/security_credentials", "Google API key":"https://console.cloud.google.com/apis/credentials",
   "Stripe key":"https://dashboard.stripe.com/apikeys", "Resend key":"https://resend.com/api-keys", "Supabase JWT key":"https://supabase.com/dashboard", "Supabase secret key":"https://supabase.com/dashboard",
   "Twilio SID":"https://console.twilio.com"};
-function advice(h){
-  if (h.type === "env file committed") return "Change every key that was in this file. Deleting the file doesn't remove it from the history.";
-  return (h.type === "Google API key" ? "Firebase web keys are public by design: restrict it to your domain. Any other Google key: replace it." : "Make a new key, then turn off this one at the provider. Deleting the code doesn't help, the history keeps it.")
-    + (REVOKE[h.type] ? ` <a href="${REVOKE[h.type]}" target="_blank" rel="noopener noreferrer">Open the provider's page</a>` : "");
+const REPO = {public:"public repo", private:"private repo", internal:"internal repo"};
+const leakName = t => t === "env file committed" ? ".env file" : t;
+// One line per file: a committed .env and the key inside it are the same problem.
+function leakGroups(){
+  const by = {};
+  for (const h of D.leaks) (by[h.repo + "/" + h.file] ||= []).push(h);
+  return Object.values(by);
 }
 function alerts(){
-  const a = [];
-  for (const h of D.leaks) a.push(`<div class="leak"><div><b>Leak in a ${h.visibility === "public" ? "public" : h.visibility ? "private" : "local"} repo</b>: ${h.type === "env file committed" ? ".env file committed" : esc(h.type)} in <code>${esc(h.repo)}/${esc(h.file)}</code>
-    <span class="muted">(commit ${esc(h.commit)})</span><div class="why">${advice(h)}</div></div><button data-do="leakDone" data-arg="${esc(h.id)}">Done…</button></div>`);
-  for (const r of stored()) if (r.rotate_by && r.rotate_by <= today) a.push(`<b>Rotate now</b>: <code>${esc(r.name)}</code> in ${esc(r.project)} (due ${esc(r.rotate_by)})`);
+  const row = (text, button = "") => `<div class="alert leak"><div>${text}</div>${button}</div>`, a = [];
+  for (const g of leakGroups()) a.push(row(`<b>Leaked key</b> in <code>${esc(g[0].repo)}</code> <span class="muted">${REPO[g[0].visibility] || "local repo"}</span>`,
+    `<button data-do="fixLeak" data-arg="${esc(g[0].id)}">Fix</button>`));
+  for (const r of stored()) if (r.rotate_by && r.rotate_by <= today) a.push(row(`<b>Time to replace</b> <code>${esc(r.name)}</code> in ${esc(r.project)}`));
   const fp = {};
   for (const r of stored()) if (r.fingerprint) (fp[r.fingerprint] ||= []).push(r);
   for (const g of Object.values(fp)) if (new Set(g.map(r=>r.project)).size > 1)
-    a.push(`<b>Shared key</b>: same <code>${esc(g[0].name)}</code> value in ${g.map(r=>esc(r.project)).join(", ")}. Give each project its own key.`);
-  for (const r of stored()) if (r.still_used === false) a.push(`<b>Unused</b>: <code>${esc(r.name)}</code> in ${esc(r.project)} is marked not used. Revoke it at ${esc(r.provider)}.`);
+    a.push(row(`<b>Same key</b> in ${[...new Set(g.map(r=>r.project))].map(esc).join(" and ")} <span class="muted">turning it off breaks both</span>`));
+  for (const r of stored()) if (r.still_used === false) a.push(row(`<b>Not used</b> <code>${esc(r.name)}</code> in ${esc(r.project)}, turn it off at ${esc(r.provider)}`));
   return a;
+}
+// What to do next. Only the first open step shows its text and button.
+function guide(rows){
+  const leaks = leakGroups(), first = leaks[0];
+  const steps = [
+    {title:"Find your keys", done:true},
+    {title:leaks.length ? `Fix ${many(leaks.length, "leaked key")}` : "No leaked keys", done:!leaks.length, text:"Old code still contains a key. We'll show you how to turn it off.", button:"Show me how", act:"fixLeak", arg:first && first[0].id},
+    {title:"Save a key in your vault", done:rows.some(r => r.in_vault), text:"The vault keeps your keys locked, in one place. Try it with one key.", button:"Choose a key", act:"go", arg:"projects"},
+    {title:"Make a recovery code", done:D.recovery, text:"It lets you back in if you forget your master password.", button:"Make a code", act:"setRecovery", arg:""},
+  ];
+  if (D.demo) steps.push({title:"Try it with your own projects", text:`Stop the demo with Ctrl+C in the terminal, then run:<br><code class="cmd">uvx --from git+https://github.com/AbdulFaiz123/keymap keymap</code>`});
+  const now = steps.findIndex(x => !x.done);
+  if (now < 0) return "";
+  return `<div class="card"><h2>What to do next</h2><ol class="steps guide">${steps.map((x, i) => `<li class="${x.done ? "done" : i === now ? "on" : ""}"${i === now ? ' aria-current="step"' : ""}><span class="m">${x.done ? "✓" : i + 1}</span>
+    <span><b>${x.title}</b>${i === now ? `<small>${x.text}</small>${x.button ? `<button class="pri" data-do="${x.act}" data-arg="${esc(x.arg)}">${x.button}</button>` : ""}` : ""}</span></li>`).join("")}</ol></div>`;
 }
 
 function render(){
   const rows = stored();
   $("#meta").textContent = `Last scan ${D.last_scan || "never"}`;
-  const T = {overview:"Overview", projects:"By project", providers:"Cost by provider", missing:"Code needs, not found"};
+  const T = {overview:"Overview", projects:"Keys", providers:"Costs", missing:"Missing"};
   $("#tabs").innerHTML = Object.entries(T).map(([k,v]) => `<button class="${k===tab?"on":""}" data-do="go" data-arg="${k}">${v}</button>`).join("");
   $("#view").innerHTML = ({overview, projects, providers, missing})[tab](rows);
 }
 
 function overview(rows){
-  const projects = new Set(rows.map(r=>r.project)), provs = new Set(rows.map(r=>r.provider));
-  const paid = [...provs].filter(p => rows.some(r=>r.provider===p && PAID.test(r.cost)));
+  const projects = new Set(rows.map(r=>r.project));
   const monthly = Object.values(D.provider_monthly).reduce((a,b)=>a+(+b||0),0);
-  const inVault = rows.filter(r=>r.in_vault).length;
   const al = alerts();
   if (!D.last_scan) return `<div class="card"><h2>Nothing scanned yet</h2><p class="why">Projects folder: <code>${esc(D.config.workspace || "not set")}</code></p>
     <button class="pri" data-do="${D.config.workspace ? "scan" : "settings"}">${D.config.workspace ? "Scan now" : "Choose folder"}</button></div>`;
-  return `<div class="tiles">
-    <div class="tile"><div class="n">${rows.length}</div><div class="l">keys in use</div></div>
+  return `${guide(rows)}
+  <div class="tiles">
+    <div class="tile"><div class="n">${rows.length}</div><div class="l">keys</div></div>
     <div class="tile"><div class="n">${projects.size}</div><div class="l">projects</div></div>
-    <div class="tile"><div class="n">${paid.length}</div><div class="l">paid providers</div></div>
-    <div class="tile"><div class="n">${esc(D.config.currency)}${monthly.toFixed(2)}</div><div class="l">per month (your numbers)</div></div>
-    <div class="tile ${inVault<rows.length?"warn":""}"><div class="n">${inVault}/${rows.length}</div><div class="l">saved in vault</div></div>
-    <div class="tile ${al.length?"warn":""}"><div class="n">${al.length}</div><div class="l">need action</div></div>
+    <div class="tile"><div class="n">${esc(D.config.currency)}${monthly.toFixed(2)}</div><div class="l">per month</div></div>
   </div>
-  <div class="card"><h2>Needs action</h2>${al.length ? al.map(x=>`<div class="alert">${x}</div>`).join("") : `<div class="ok">All clear.</div>`}</div>
-  ${D.recovery ? "" : `<div class="card"><h2>Make a recovery code</h2><p class="why">Without it, a forgotten master password means the vault is lost for good.</p>
-    <button class="pri" data-do="setRecovery">Make a code</button></div>`}
-  <div class="card"><h2>How the vault works</h2><div class="why">Values are encrypted with your master password.
-  The app locks itself after ${Math.round(D.idle_seconds/60)} minutes without use. Changing or deleting a saved value asks for the master password again.</div></div>
-  <div class="card"><h2>Where everything is stored</h2>${stored_where()}</div>`;
+  <div class="card"><h2>Needs attention</h2>${al.join("") || `<div class="ok">✓ All clear</div>`}</div>
+  <details class="card"><summary>Where is everything stored?</summary>${stored_where()}
+    <p class="why">The app locks itself after ${Math.round(D.idle_seconds/60)} minutes without use.</p></details>`;
 }
 
 // ---- what a key looks like ----
@@ -186,10 +196,6 @@ const ruleFor = name => D.formats.find(f => new RegExp("^(?:" + f.name + ")$").t
 const FIXED = /[-_:/.]|^(AC|AP|SK|EAA|AIza|BSA|eyJ|AA)\b/;
 const part = t => /^(no fixed|random|a number|anything|your|the |numbers)/.test(t) || !FIXED.test(t) ? esc(t)
   : esc(t).replace(/^(\S+)( or )?(\S+)?/, (m,a,o,b) => o && b ? `<code>${a}…</code> or <code>${b}…</code>` : `<code>${a}</code>` + m.slice(a.length));
-function lookLine(name){
-  const f = ruleFor(name); if (!f || f.start === "anything") return "";
-  return `<div class="look">Starts: ${part(f.start)}<br>Ends: ${part(f.end)}</div>`;
-}
 function hintBox(name){
   const f = ruleFor(name);
   if (!f) return `<div class="hint">No confirmed format for this key, so it isn't checked. Compare it with the provider's page before saving.</div>`;
@@ -222,35 +228,32 @@ const VALUE = label => `<label for="val">${label}</label><input id="val" name="v
 const an = t => (/^[AEIO]/.test(t) ? "an " : "a ") + t;
 const nameOf = a => a.slice(a.indexOf("/") + 1);
 
-function keyRow(r, showProject){
-  const over = r.rotate_by && r.rotate_by <= today;
-  const vault = r.in_vault
-    ? `<span class="chip v">in vault</span>`
-    : `<span class="chip nv">not in vault</span>`;
-  const acts = r.in_vault
-    ? `<button data-do="copyKey" data-arg="${esc(r.account)}">Copy</button> <button data-do="showKey" data-arg="${esc(r.account)}">Show</button>`
-    : (r.local_file && r.local_has_value ? `<button data-do="importKey" data-arg="${esc(r.account)}">Import from .env</button> ` : "") + `<button data-do="saveKey" data-arg="${esc(r.account)}">Save value</button>`;
+function places(r){
+  const short = w => w.startsWith("local ") ? w.slice(6).replace(r.project + "/", "") : w.startsWith("Vercel") ? "Vercel" : w.replace(" secret", "");
+  return [...new Set(r.where.map(short))].map(w => `<span class="chip">${esc(w)}</span>`).join("");
+}
+function keyRow(r){
+  const b = (act, text) => `<button data-do="${act}" data-arg="${esc(r.account)}">${text}</button>`;
+  const acts = r.in_vault ? b("copyKey", "Copy") + b("showKey", "Show") : b(r.local_file && r.local_has_value ? "importKey" : "saveKey", "Save to vault");
   return `<tr>
-    ${showProject?`<td>${esc(r.project)}</td>`:""}
-    <td><code>${esc(r.name)}</code><br><span class="chip">${esc(r.provider)}</span>${lookLine(r.name)}${r.still_used===false?'<span class="chip over">not used</span>':""}</td>
-    <td data-l="Stored in">${r.where.map(w=>`<span class="chip">${esc(w.replace(/`/g,""))}</span>`).join("")}<br>${vault}</td>
-    <td class="why" data-l="Why · cost">${esc(r.why)||'<span class="muted">add why…</span>'}<br><span class="chip">${esc(r.cost)}</span>${r.rotate_by?`<span class="chip ${over?"over":""}">rotate ${esc(r.rotate_by)}</span>`:""}</td>
-    <td class="acts"><div>${acts} <button data-do="editNotes" data-arg="${esc(r.account)}">Edit</button></div></td></tr>`;
+    <td><code>${esc(r.name)}</code>${r.in_vault ? ' <span class="chip v">in vault</span>' : ""}${r.still_used===false?' <span class="chip over">not used</span>':""}</td>
+    <td>${places(r)}</td>
+    <td class="acts"><div>${acts}${b("editNotes", "Details")}</div></td></tr>`;
 }
 
 function projects(rows){
   const f = rows.filter(r => !q || (r.project+" "+r.name+" "+r.provider+" "+r.why).toLowerCase().includes(q.toLowerCase()));
   const by = {}; for (const r of f) (by[r.project] ||= []).push(r);
-  return `<div class="tools"><input type="search" placeholder="Search key, project, provider…" value="${esc(q)}" aria-label="Search"></div>` +
+  return `<div class="tools"><input type="search" placeholder="Search" value="${esc(q)}" aria-label="Search"></div>` +
     Object.entries(by).map(([p, rs]) => `<div class="proj">${esc(p)}</div><div class="card keys"><table>
-      <tr><th style="width:32%">Key · what it looks like</th><th style="width:22%">Stored in</th><th>Why · cost</th><th style="width:20%"></th></tr>${rs.map(r=>keyRow(r,false)).join("")}</table></div>`).join("") ||
+      <tr><th style="width:40%">Key</th><th>Found in</th><th style="width:230px"></th></tr>${rs.map(keyRow).join("")}</table></div>`).join("") ||
     `<p class="muted">No match.</p>`;
 }
 
 function providers(rows){
   const by = {}; for (const r of rows) (by[r.provider] ||= []).push(r);
   const list = Object.entries(by).sort((a,b) => (PAID.test(b[1][0].cost) - PAID.test(a[1][0].cost)) || a[0].localeCompare(b[0]));
-  return `<div class="card"><h2>What costs money</h2><p class="why">Type what each provider bills you per month. The total shows on Overview.</p><table>
+  return `<div class="card"><h2>What do you pay per month?</h2><p class="why">Type the amount from each bill.</p><table>
     <tr><th>Provider</th><th>Cost model</th><th>Projects</th><th>${esc(D.config.currency)} / month</th></tr>
     ${list.map(([p, rs]) => `<tr><td><b>${esc(p)}</b></td><td data-l="Cost model">${esc(rs[0].cost)}</td>
       <td data-l="Projects">${[...new Set(rs.map(r=>r.project))].map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</td>
@@ -261,11 +264,11 @@ function providers(rows){
 function missing(){
   const m = D.rows.filter(r => !r.where.length && r.code_uses && r.provider !== "Other");
   const by = {}; for (const r of m) (by[r.project] ||= []).push(r);
-  return `<div class="card"><h2>Code reads these, but no value was found locally, on GitHub or on Vercel</h2>
-  <p class="why">Often fine: an optional feature, or the value lives somewhere not scanned (e.g. Render). Save the ones you use into the vault so you know where they are.</p>
-  <table><tr><th style="width:22%">Project</th><th>Key · what it looks like</th><th style="width:16%"></th></tr>${Object.entries(by).map(([p, rs]) => rs.map(r =>
-    `<tr><td>${esc(p)}</td><td><code>${esc(r.name)}</code> <span class="chip">${esc(r.provider)}</span>${r.in_vault?'<span class="chip v">in vault</span>':""}${lookLine(r.name)}</td>
-     <td class="acts"><div>${r.in_vault?`<button data-do="editNotes" data-arg="${esc(r.account)}">Edit</button>`:`<button data-do="saveKey" data-arg="${esc(r.account)}">Save value</button>`}</div></td></tr>`).join("")).join("")}</table></div>`;
+  return `<div class="card"><h2>Your code uses these, but we couldn't find them</h2>
+  <p class="why">This is often fine: the key may be optional, or stored on another host.</p>
+  <table><tr><th style="width:22%">Project</th><th>Key</th><th style="width:16%"></th></tr>${Object.entries(by).map(([p, rs]) => rs.map(r =>
+    `<tr><td>${esc(p)}</td><td><code>${esc(r.name)}</code> <span class="chip">${esc(r.provider)}</span>${r.in_vault?'<span class="chip v">in vault</span>':""}</td>
+     <td class="acts"><div>${r.in_vault?`<button data-do="editNotes" data-arg="${esc(r.account)}">Details</button>`:`<button data-do="saveKey" data-arg="${esc(r.account)}">Save to vault</button>`}</div></td></tr>`).join("")).join("")}</table></div>`;
 }
 
 // ---- actions ----
@@ -308,7 +311,8 @@ async function showKey(a){
 }
 function editNotes(a){
   const r = find(a);
-  dialog(`<h3 style="margin:0"><code>${esc(r.name)}</code> · ${esc(r.project)}</h3>
+  dialog(`<h3 style="margin:0"><code>${esc(r.name)}</code></h3><p class="why">${esc(r.provider)} key in ${esc(r.project)}</p>
+    ${r.where.length ? `<div class="why">Found in:<br>${r.where.map(w => `<span class="chip">${esc(w.replace("local ", ""))}</span>`).join(" ")}</div>` : ""}
     <label>Why is it used?</label><textarea name="why" rows="2">${esc(r.why)}</textarea>
     <label>Cost</label><input name="cost" value="${esc(r.cost)}">
     <label>Rotate by</label><input name="rotate_by" type="date" value="${esc(r.rotate_by)}">
@@ -351,11 +355,16 @@ function settings(){
       await load(); if (first) scan(); else toast("Saved");
     }, false, first ? "Save and scan" : "Save");
 }
-function leakDone(id){
-  const h = D.leaks.find(x => x.id === id);
-  dialog(`<h3 style="margin:0">Hide this leak?</h3><p class="why">${esc(h.type)} in <code>${esc(h.repo)}/${esc(h.file)}</code>. It stays in the git history; this only takes it off your list.</p>
-    <label for="why">What did you do?</label><select id="why" name="reason"><option>Turned off at the provider</option><option>Not a real key</option><option>Public by design</option></select>`,
-    async fd => { await api("/api/leak_done", {id, reason:fd.get("reason")}); toast("Hidden"); load(); }, false, "Hide");
+function fixLeak(id){
+  const g = leakGroups().find(x => x.some(h => h.id === id)), h = g[0], keys = g.filter(x => x.type !== "env file committed");
+  const links = [...new Set(keys.map(k => k.type))].filter(t => REVOKE[t]).map(t => `<a href="${REVOKE[t]}" target="_blank" rel="noopener noreferrer">${esc(t.replace(/ key$/, ""))} keys page</a>`).join(", ");
+  dialog(`<h3 style="margin:0">Fix the leak in ${esc(h.repo)}</h3>
+    <p class="why">${h.visibility === "public" ? "This repo is public, so anyone can read the key." : h.visibility ? "This repo is private, but everyone with access can read the key." : "We didn't find this repo on GitHub. The key is in its history on this computer."} Deleting the file doesn't help: git keeps old versions.</p>
+    <ol class="todo"><li>Make a new key${links ? `: ${links}` : keys.length ? "" : " for everything that was in the file"}</li><li>Put the new key in your project</li><li><b>Turn off the old key</b></li></ol>
+    ${keys.some(k => k.type === "Google API key") ? `<p class="why">Is it a Firebase web key? Those are public by design. Limit it to your domain instead.</p>` : ""}
+    <details><summary>Where is it?</summary><p class="why">${g.map(x => `${esc(leakName(x.type))} in <code>${esc(x.file)}</code>, commit ${esc(x.commit)}`).join("<br>")}</p></details>
+    <label for="why">When you're done</label><select id="why" name="reason"><option>I turned the old key off</option><option>It's not a real key</option><option>It's public by design</option></select>`,
+    async fd => { for (const x of g) await api("/api/leak_done", {id:x.id, reason:fd.get("reason")}); toast("Done. Taken off your list."); load(); }, false, "Mark as done");
 }
 function changePw(){
   dialog(`<h3 style="margin:0">Change master password</h3>${PW}
@@ -385,7 +394,7 @@ async function scan(){
 // The page allows no inline scripts, so every button names its action here.
 const go = t => { tab = t; render(); };
 const closeDlg = () => { $("#dlg").close(); $("#dlgForm").innerHTML = ""; };
-const DO = {openAdd, settings, lockNow, scan, go, hideScan, showLock, setRecovery, changePw, closeDlg, leakDone, copyKey, showKey, importKey, saveKey, editNotes, replaceKey, delKey};
+const DO = {openAdd, settings, lockNow, scan, go, hideScan, showLock, setRecovery, changePw, closeDlg, fixLeak, copyKey, showKey, importKey, saveKey, editNotes, replaceKey, delKey};
 addEventListener("click", e => { const b = e.target.closest?.("[data-do]"); if (b) DO[b.dataset.do](b.dataset.arg); });
 addEventListener("input", e => { if (e.target.type === "search") { q = e.target.value; render(); const i = $("input[type=search]"); i.focus(); i.setSelectionRange(q.length, q.length); } });
 addEventListener("change", e => { if (e.target.dataset.cost !== undefined) setCost(e.target.dataset.cost, e.target.value); });

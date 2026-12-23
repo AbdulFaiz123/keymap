@@ -88,7 +88,7 @@ def inventory():
         "last_scan": data("last_scan.json", {}).get("at"), "scan": scan_status(),
         "idle_seconds": IDLE_SECONDS, "formats": FORMATS, "recovery": VAULT.has_recovery(),
         "config": {k: cfg[k] for k in ("workspace", "github", "vercel", "currency")},
-        "tools": {t: bool(shutil.which(t)) for t in ("git", "gh", "vercel")}, "home": paths.short(paths.HOME),
+        "tools": {t: bool(shutil.which(t)) for t in ("git", "gh", "vercel")}, "home": paths.short(paths.HOME), "demo": bool(DEMO_PASSWORD),
         "suggest": paths.suggest_workspace(),
     }
 
